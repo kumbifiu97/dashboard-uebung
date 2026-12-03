@@ -20,3 +20,7 @@ Streamlit-Lernprojekt zum Thema Lebensmittelhandel. Die Handelsdaten sind generi
 ## Sicherheit
 - Keine Zugangsdaten im Repository (Passwörter, API-Keys, Tokens), weder im Code noch in Konfigurationsdateien.
 - `.env` und `.streamlit/secrets.toml` bleiben in `.gitignore`.
+
+## Git
+- Auf `main` arbeiten und keine neuen Branches anlegen, außer es wird ausdrücklich verlangt.
+- `git commit` und `git push` nur auf ausdrückliche Aufforderung ausführen.
