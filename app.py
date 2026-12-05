@@ -87,23 +87,165 @@ def filtere_daten(daten):
 
 
 # ---------------------------------------------------------------------------
+# Detail-Dialoge
+# ---------------------------------------------------------------------------
+def tabelle_je_artikel(daten):
+    """Summiert die gefilterten Zeilen je Artikel."""
+    # Der Umsatz zählt nur dann als Aktionsumsatz, wenn aktion == 1 ist.
+    daten = daten.assign(aktionsumsatz=daten["umsatz"] * daten["aktion"])
+    return daten.groupby(["artikel", "warengruppe"], as_index=False)[
+        ["umsatz", "menge", "aktionsumsatz"]
+    ].sum()
+
+
+def anteil_prozent(teil, gesamt):
+    """Anteil in Prozent. Funktioniert mit einzelnen Werten und ganzen Spalten."""
+    return teil / gesamt * 100
+
+
+def format_prozent(wert):
+    return f"{format_zahl(wert, 1)} %"
+
+
+# Spaltenüberschrift -> Formatfunktion
+FORMATE = {
+    "Umsatz (€)": format_euro,
+    "Menge": format_zahl,
+    "Anteil am Gesamtumsatz (%)": format_prozent,
+    "Aktionsumsatz (€)": format_euro,
+    "Gesamtumsatz (€)": format_euro,
+    "Aktionsanteil (%)": format_prozent,
+}
+
+
+def formatiere(tabelle):
+    """Deutsche Anzeige, die Werte bleiben für das Sortieren Zahlen."""
+    formate = {name: f for name, f in FORMATE.items() if name in tabelle}
+    return tabelle.style.format(formate)
+
+
+def als_csv(daten):
+    """CSV für deutsches Excel: Semikolon, Dezimalkomma, UTF-8 mit BOM."""
+    text = daten.to_csv(index=False, sep=";", decimal=",",
+                        float_format="%.2f", date_format="%d.%m.%Y")
+    return text.encode("utf-8-sig")
+
+
+def zeige_details(daten, tabelle, summen):
+    """Gemeinsamer Inhalt aller Dialoge: Artikeltabelle und Rohzeilen.
+
+    daten:   die gefilterten Zeilen
+    tabelle: fertig sortierte Tabelle je Artikel
+    summen:  Werte der Summenzeile (Spaltenüberschrift -> Zahl)
+    """
+    tab_artikel, tab_roh = st.tabs(["Nach Artikel", "Rohzeilen"])
+
+    with tab_artikel:
+        st.dataframe(formatiere(tabelle), hide_index=True, width="stretch")
+        # Eigene Tabelle, damit die Summe beim Umsortieren unten bleibt.
+        summenzeile = pd.DataFrame([{"Artikel": "Summe", "Warengruppe": "", **summen}])
+        st.dataframe(formatiere(summenzeile), hide_index=True, width="stretch")
+
+    with tab_roh:
+        st.caption(f"{format_zahl(len(daten))} Zeilen")
+        st.dataframe(
+            daten, hide_index=True, width="stretch",
+            column_config={
+                "datum": st.column_config.DateColumn("Datum", format="DD.MM.YYYY"),
+                "filiale": "Filiale",
+                "warengruppe": "Warengruppe",
+                "artikel": "Artikel",
+                "menge": "Menge",
+                "preis": st.column_config.NumberColumn("Preis", format="euro"),
+                "aktion": "Aktion",
+                "umsatz": st.column_config.NumberColumn("Umsatz", format="euro"),
+            },
+        )
+        st.download_button(
+            "CSV herunterladen", als_csv(daten), file_name="rohzeilen.csv",
+            mime="text/csv", on_click="ignore",  # Dialog bleibt offen
+        )
+
+
+def details_umsatz_menge(daten, sortierspalte):
+    """Inhalt für 'Umsatz gesamt' und 'Verkaufte Menge'."""
+    gesamtumsatz = daten["umsatz"].sum()
+    tabelle = tabelle_je_artikel(daten).rename(columns={
+        "artikel": "Artikel", "warengruppe": "Warengruppe",
+        "umsatz": "Umsatz (€)", "menge": "Menge",
+    })
+    tabelle["Anteil am Gesamtumsatz (%)"] = anteil_prozent(
+        tabelle["Umsatz (€)"], gesamtumsatz
+    )
+    spalten = ["Artikel", "Warengruppe", "Umsatz (€)", "Menge",
+               "Anteil am Gesamtumsatz (%)"]
+    tabelle = tabelle[spalten].sort_values(sortierspalte, ascending=False)
+    zeige_details(daten, tabelle, {
+        "Umsatz (€)": gesamtumsatz,
+        "Menge": daten["menge"].sum(),
+        "Anteil am Gesamtumsatz (%)": 100.0,
+    })
+
+
+@st.dialog("Details: Umsatz gesamt", width="large")
+def dialog_umsatz(daten):
+    details_umsatz_menge(daten, "Umsatz (€)")
+
+
+@st.dialog("Details: Verkaufte Menge", width="large")
+def dialog_menge(daten):
+    details_umsatz_menge(daten, "Menge")
+
+
+@st.dialog("Details: Aktionsanteil", width="large")
+def dialog_aktion(daten):
+    tabelle = tabelle_je_artikel(daten).rename(columns={
+        "artikel": "Artikel", "warengruppe": "Warengruppe",
+        "aktionsumsatz": "Aktionsumsatz (€)", "umsatz": "Gesamtumsatz (€)",
+    })
+    tabelle["Aktionsanteil (%)"] = anteil_prozent(
+        tabelle["Aktionsumsatz (€)"], tabelle["Gesamtumsatz (€)"]
+    )
+    spalten = ["Artikel", "Warengruppe", "Aktionsumsatz (€)",
+               "Gesamtumsatz (€)", "Aktionsanteil (%)"]
+    tabelle = tabelle[spalten].sort_values("Aktionsanteil (%)", ascending=False)
+
+    aktionsumsatz = tabelle["Aktionsumsatz (€)"].sum()
+    gesamtumsatz = daten["umsatz"].sum()
+    zeige_details(daten, tabelle, {
+        "Aktionsumsatz (€)": aktionsumsatz,
+        "Gesamtumsatz (€)": gesamtumsatz,
+        # Aus den Summen berechnet, nicht als Mittelwert der Artikelanteile.
+        "Aktionsanteil (%)": anteil_prozent(aktionsumsatz, gesamtumsatz),
+    })
+
+
+# ---------------------------------------------------------------------------
 # Kennzahlen
 # ---------------------------------------------------------------------------
 def zeige_kennzahlen(daten):
     umsatz = daten["umsatz"].sum()
     menge = daten["menge"].sum()
     aktionsumsatz = daten.loc[daten["aktion"] == 1, "umsatz"].sum()
-    aktionsanteil = aktionsumsatz / umsatz * 100 if umsatz else 0
+    aktionsanteil = anteil_prozent(aktionsumsatz, umsatz) if umsatz else 0
 
     spalte1, spalte2, spalte3 = st.columns(3)
     spalte1.metric("Umsatz gesamt", format_euro(umsatz), border=True)
     spalte2.metric("Verkaufte Menge", f"{format_zahl(menge)} Stück", border=True)
     spalte3.metric(
         "Aktionsanteil",
-        f"{format_zahl(aktionsanteil, 1)} %",
+        format_prozent(aktionsanteil),
         help="Anteil des Umsatzes, der mit Aktionsartikeln erzielt wurde.",
         border=True,
     )
+
+    # Je ein Button unter jeder Kennzahl.
+    if spalte1.button("Details", key="details_umsatz"):
+        dialog_umsatz(daten)
+    if spalte2.button("Details", key="details_menge"):
+        dialog_menge(daten)
+    if spalte3.button("Details", key="details_aktion"):
+        dialog_aktion(daten)
 
 
 # ---------------------------------------------------------------------------
