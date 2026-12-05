@@ -1,4 +1,4 @@
-"""Lädt data/sales.csv in die SQLite-Datenbank.
+"""Lädt data/sales.csv in die Datenbank (SQLite oder PostgreSQL, DB_BACKEND).
 
 Das Skript darf beliebig oft laufen: Vorhandene Zeilen werden aktualisiert,
 neue ergänzt, Duplikate entstehen nicht.
@@ -31,7 +31,10 @@ def main():
 
     # Schema anlegen, Daten laden und die Kontrollwerte abfragen. "finally"
     # schließt die Verbindung auch dann, wenn unterwegs ein Fehler auftritt.
-    verbindung = db.verbinden()
+    try:
+        verbindung = db.verbinden()
+    except db.DatenbankFehler as fehler:
+        sys.exit(str(fehler))
     try:
         db.lege_schema_an(verbindung)
         db.upsert_verkaeufe(verbindung, daten)
@@ -42,7 +45,7 @@ def main():
     # Kontrollausgabe: Datenbank und CSV nebeneinander.
     csv_zeilen = len(daten)
     csv_umsatz = daten["umsatz"].sum()
-    print(f"Datenbank: {db.DB_PFAD}")
+    print(f"Datenbank: {db.beschreibung()}")
     print(f"Zeilen:    {zeilen} (CSV: {csv_zeilen})")
     print(f"Umsatz:    {umsatz:,.2f} Euro (CSV: {csv_umsatz:,.2f} Euro)")
 
@@ -51,7 +54,7 @@ def main():
     # Cent verglichen, weil Kommazahlen winzige Rundungsreste haben.
     if zeilen != csv_zeilen or round(umsatz - csv_umsatz, 2) != 0:
         sys.exit("Warnung: Datenbank und CSV weichen voneinander ab. "
-                 "Datenbankdatei löschen und das Skript erneut ausführen.")
+                 f"{db.hinweis_neuaufbau()} und das Skript erneut ausführen.")
 
 
 # Nur ausführen, wenn das Skript direkt gestartet wird (nicht beim Importieren).

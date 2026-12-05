@@ -13,8 +13,9 @@ Streamlit-Lernprojekt zum Thema Lebensmittelhandel. Die Handelsdaten sind generi
   - Pakete installieren: `.\.venv\Scripts\python.exe -m pip install -r requirements.txt`
 
 ## Daten
-- Das Dashboard liest ausschließlich aus `data/` (keine APIs, Datenbanken oder anderen Pfade).
-- Skripte im Ordner `scripts/` dürfen externe Quellen wie die Open-Meteo-API abrufen. Sie schreiben das Ergebnis nach `data/`. Nur das Dashboard ist darauf beschränkt, ausschließlich aus `data/` zu lesen.
+- Das Dashboard liest ausschließlich aus `data/` (keine APIs, Datenbanken oder anderen Pfade). Einzige Ausnahme: das lokale PostgreSQL aus `docker-compose.yml`, Zugriff nur über `scripts/db.py`.
+- Die Umgebungsvariable `DB_BACKEND` wählt die Datenbank: `sqlite` (Standard, `data/handel.db`) oder `postgres`.
+- Skripte im Ordner `scripts/` dürfen externe Quellen wie die Open-Meteo-API abrufen. Sie schreiben das Ergebnis nach `data/`. Nur das Dashboard ist beim Lesen auf `data/` und die genannte Ausnahme beschränkt.
 - Firmen-, Verkaufs- und Personendaten werden ausschließlich generiert, nie echte verwendet.
 
 ## Sicherheit

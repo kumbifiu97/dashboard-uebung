@@ -1,7 +1,7 @@
 """Streamlit-Dashboard für die generierten Verkaufsdaten.
 
-Die Daten kommen aus der View v_verkauf der SQLite-Datenbank. Vorher einmal
-scripts\\load_to_db.py ausführen.
+Die Daten kommen aus der View v_verkauf der Datenbank (SQLite oder, mit
+DB_BACKEND=postgres, PostgreSQL). Vorher einmal scripts\\load_to_db.py ausführen.
 
 Aufruf (im Projektordner):
     .\\.venv\\Scripts\\python.exe -m streamlit run app.py
@@ -341,10 +341,9 @@ def main():
     st.title("Verkaufs-Dashboard Lebensmittelhandel")
 
     # Ohne Datenbank abbrechen und erklären, wie man sie erzeugt.
-    if not db.DB_PFAD.exists():
-        st.error("Die Datenbank fehlt. Bitte zuerst "
-                 "scripts/generate_sales.py und dann "
-                 "scripts/load_to_db.py ausführen.")
+    problem = db.pruefe_bereitschaft()
+    if problem:
+        st.error(problem)
         st.stop()
 
     daten = filtere_daten(lade_daten())
