@@ -1,16 +1,17 @@
 """Streamlit-Dashboard für die generierten Verkaufsdaten.
 
+Die Daten kommen aus der View v_verkauf der SQLite-Datenbank. Vorher einmal
+scripts\\load_to_db.py ausführen.
+
 Aufruf (im Projektordner):
     .\\.venv\\Scripts\\python.exe -m streamlit run app.py
 """
-
-from pathlib import Path
 
 import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-DATENDATEI = Path(__file__).resolve().parent / "data" / "sales.csv"
+from scripts import db  # gesamter Datenbankzugriff
 
 # Beide Diagramme zeigen nur eine Datenreihe, deshalb reicht eine Farbe.
 FARBE = "#2a78d6"
@@ -28,8 +29,8 @@ ZEITEBENEN = {
 # ---------------------------------------------------------------------------
 @st.cache_data
 def lade_daten():
-    """Liest die CSV-Datei. Das Ergebnis wird zwischengespeichert."""
-    return pd.read_csv(DATENDATEI, parse_dates=["datum"])
+    """Liest die View v_verkauf. Das Ergebnis wird zwischengespeichert."""
+    return db.lies_verkauf()
 
 
 # ---------------------------------------------------------------------------
@@ -339,9 +340,11 @@ def main():
     st.set_page_config(page_title="Verkaufs-Dashboard", layout="wide")
     st.title("Verkaufs-Dashboard Lebensmittelhandel")
 
-    if not DATENDATEI.exists():
-        st.error("data/sales.csv fehlt. Bitte zuerst "
-                 "scripts/generate_sales.py ausführen.")
+    # Ohne Datenbank abbrechen und erklären, wie man sie erzeugt.
+    if not db.DB_PFAD.exists():
+        st.error("Die Datenbank fehlt. Bitte zuerst "
+                 "scripts/generate_sales.py und dann "
+                 "scripts/load_to_db.py ausführen.")
         st.stop()
 
     daten = filtere_daten(lade_daten())
